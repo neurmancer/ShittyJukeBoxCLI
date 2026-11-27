@@ -38,7 +38,7 @@ static int storage_open(Database *db)
         if (result != SQLITE_ROW) { goto rollback; }
     }
     if (!((application == 0 && version == 0 && tables == 0) ||
-          (application == PLAYLIST_APPLICATION_ID && version == 1))) {
+          (application == PLAYLIST_APPLICATION_ID && (version == 1 || version == 2)))) {
         snprintf(db->error, sizeof db->error, "Unrecognized or newer playlists.db; left unchanged");
         database_rollback(db);
         return(-1);
@@ -51,6 +51,9 @@ static int storage_open(Database *db)
         "CREATE INDEX saved.playlist_order ON playlist_songs(playlist_id,position,song_id);"
         "PRAGMA saved.application_id=1397375568;PRAGMA saved.user_version=1;",
         NULL, NULL, NULL) != SQLITE_OK) { goto rollback; }
+    if (version < 2 && sqlite3_exec(db->handle,
+        "ALTER TABLE saved.playlists ADD COLUMN smart_genre TEXT NOT NULL DEFAULT '';"
+        "PRAGMA saved.user_version=2;", NULL, NULL, NULL) != SQLITE_OK) { goto rollback; }
     stmt = NULL;
     result = sqlite3_prepare_v2(db->handle, "SELECT count(*) FROM main.sqlite_master WHERE type='table' AND name='playlists'", -1, &stmt, NULL);
     if (result == SQLITE_OK) { result = sqlite3_step(stmt); }
@@ -103,9 +106,18 @@ void playlists_free(Playlists *panel)
 static int refresh(Playlists *panel)
 {
     sqlite3_stmt *stmt = NULL;
-    const char *sql = panel->playlist_id ?
+    const char *sql = panel->playlist_id && panel->smart && !strcmp(panel->genre, "\001favorites") ?
+        "SELECT s.id,s.title,s.artist,s.duration_ms,s.media_uri FROM main.songs s JOIN main.song_stats st ON st.song_id=s.id JOIN saved.playlists p ON p.id=?1 WHERE st.favorite=1 ORDER BY s.title COLLATE NOCASE,s.id" :
+        panel->playlist_id && panel->smart && !strcmp(panel->genre, "\001recent") ?
+        "SELECT s.id,s.title,s.artist,s.duration_ms,s.media_uri FROM main.songs s JOIN main.song_stats st ON st.song_id=s.id JOIN saved.playlists p ON p.id=?1 WHERE st.last_played IS NOT NULL ORDER BY st.last_played DESC,s.id DESC" :
+        panel->playlist_id && panel->smart ?
+        "SELECT s.id,s.title,s.artist,s.duration_ms,s.media_uri FROM main.songs s "
+        "JOIN main.song_genres sg ON sg.song_id=s.id JOIN main.genres g ON g.id=sg.genre_id "
+        "JOIN saved.playlists p ON p.id=?1 AND p.smart_genre=g.name COLLATE NOCASE "
+        "ORDER BY sg.position,s.id" : panel->playlist_id ?
         "SELECT p.song_id,coalesce(s.title,'[Unavailable song]'),coalesce(s.artist,''),s.duration_ms,coalesce(s.media_uri,'') "
         "FROM saved.playlist_songs p LEFT JOIN main.songs s ON s.id=p.song_id WHERE p.playlist_id=?1 ORDER BY p.position,p.song_id" :
+        panel->pending_song ? "SELECT id,name,'',NULL,'' FROM saved.playlists WHERE smart_genre='' ORDER BY id" :
         "SELECT id,name,'',NULL,'' FROM saved.playlists ORDER BY id";
     if (sqlite3_prepare_v2(panel->db->handle, sql, -1, &stmt, NULL) != SQLITE_OK) { return(error(panel)); }
     if (panel->playlist_id) { sqlite3_bind_int64(stmt, 1, panel->playlist_id); }
@@ -210,7 +222,9 @@ int playlists_picker(Playlists *panel, int64_t song_id)
     int64_t previous_id = panel->playlist_id;
     int64_t previous_song = panel->pending_song;
     PlaylistMode previous_mode = panel->mode;
+    bool previous_smart = panel->smart;
     panel->playlist_id = 0;
+    panel->smart = false;
     panel->pending_song = song_id;
     panel->mode = PLAYLIST_BROWSE;
     panel->notice[0] = '\0';
@@ -218,6 +232,7 @@ int playlists_picker(Playlists *panel, int64_t song_id)
         panel->playlist_id = previous_id;
         panel->pending_song = previous_song;
         panel->mode = previous_mode;
+        panel->smart = previous_smart;
         return(-1);
     }
     return(0);
@@ -273,6 +288,70 @@ fail:
 
 PlaylistResult playlists_handle(Playlists *panel, TerminalAction action)
 {
+    if (panel->mode == PLAYLIST_SMART_NAME || panel->mode == PLAYLIST_SMART_GENRE) {
+        char *input = panel->mode == PLAYLIST_SMART_NAME ? panel->name : panel->genre;
+        size_t capacity = panel->mode == PLAYLIST_SMART_NAME ? sizeof panel->name : sizeof panel->genre;
+        size_t length = strlen(input);
+        if (action == TERM_BACK) {
+            panel->mode = PLAYLIST_BROWSE; panel->notice[0] = '\0';
+            if (panel->smart_edit) {
+                sqlite3_stmt *saved = NULL;
+                if (sqlite3_prepare_v2(panel->db->handle, "SELECT smart_genre FROM saved.playlists WHERE id=?1", -1, &saved, NULL) == SQLITE_OK &&
+                    sqlite3_bind_int64(saved, 1, panel->playlist_id) == SQLITE_OK && sqlite3_step(saved) == SQLITE_ROW) {
+                    snprintf(panel->genre, sizeof panel->genre, "%s", sqlite3_column_text(saved, 0));
+                }
+                sqlite3_finalize(saved);
+                refresh(panel);
+            }
+        }
+        else if (action == TERM_CLEAR_TEXT) { input[0] = '\0'; }
+        else if (action == TERM_ERASE && length) {
+            do { --length; } while (length && ((unsigned char)input[length] & 0xc0) == 0x80);
+            input[length] = '\0';
+        }
+        else if (action == TERM_TEXT && strlen(terminal_text()) < capacity - length) { strcat(input, terminal_text()); }
+        else if (action == TERM_ACTIVATE) {
+            const char *value = input;
+            while (*value == ' ') { ++value; }
+            if (!*value) { snprintf(panel->notice, sizeof panel->notice, "Enter a value."); return(PLAYLIST_CHANGED); }
+            if (panel->mode == PLAYLIST_SMART_NAME) { panel->mode = PLAYLIST_SMART_GENRE; panel->notice[0] = '\0'; }
+            else {
+                bool preset = !strcmp(panel->genre, "@favorites") || !strcmp(panel->genre, "@recent");
+                if (preset) { panel->genre[0] = '\001'; }
+                sqlite3_stmt *stmt = NULL;
+                int result = preset ? SQLITE_DONE : sqlite3_prepare_v2(panel->db->handle, "SELECT name FROM main.genres WHERE name=trim(?1) COLLATE NOCASE", -1, &stmt, NULL);
+                if (result == SQLITE_OK) { result = sqlite3_bind_text(stmt, 1, panel->genre, -1, SQLITE_TRANSIENT); }
+                if (result == SQLITE_OK) { result = sqlite3_step(stmt); }
+                if (!preset && result != SQLITE_ROW) {
+                    if (result == SQLITE_DONE) { snprintf(panel->notice, sizeof panel->notice, "Genre not found in this library."); }
+                    else { error(panel); }
+                    sqlite3_finalize(stmt);
+                    return(PLAYLIST_CHANGED);
+                }
+                if (!preset) { snprintf(panel->genre, sizeof panel->genre, "%s", sqlite3_column_text(stmt, 0)); }
+                sqlite3_finalize(stmt);
+                if (panel->smart_edit) {
+                    result = write_change(panel, "UPDATE saved.playlists SET smart_genre=:name WHERE id=:id", panel->playlist_id, 0, panel->genre);
+                }
+                else {
+                    stmt = NULL;
+                    result = sqlite3_prepare_v2(panel->db->handle, "INSERT INTO saved.playlists(name,smart_genre) VALUES(trim(?1),?2)", -1, &stmt, NULL);
+                    if (result == SQLITE_OK) { result = sqlite3_bind_text(stmt, 1, panel->name, -1, SQLITE_TRANSIENT); }
+                    if (result == SQLITE_OK) { result = sqlite3_bind_text(stmt, 2, panel->genre, -1, SQLITE_TRANSIENT); }
+                    if (result == SQLITE_OK) { result = sqlite3_step(stmt); }
+                    if (result != SQLITE_DONE) { error(panel); }
+                    sqlite3_finalize(stmt);
+                    result = result == SQLITE_DONE ? 0 : -1;
+                }
+                if (result != 0 && preset) { panel->genre[0] = '@'; }
+                if (result == 0) {
+                    panel->mode = PLAYLIST_BROWSE;
+                    if (refresh(panel) == 0) { snprintf(panel->notice, sizeof panel->notice, "Smart playlist saved."); }
+                }
+            }
+        }
+        return(PLAYLIST_CHANGED);
+    }
     if (panel->mode == PLAYLIST_COVER) {
         size_t length = strlen(panel->cover_input);
         if (action == TERM_BACK) { panel->mode = PLAYLIST_BROWSE; panel->notice[0] = '\0'; }
@@ -362,12 +441,22 @@ PlaylistResult playlists_handle(Playlists *panel, TerminalAction action)
     }
     panel->notice[0] = '\0';
     if (action == TERM_BACK) {
-        if (panel->playlist_id) { panel->playlist_id = 0; refresh(panel); }
+        if (panel->playlist_id) { panel->playlist_id = 0; panel->smart = false; refresh(panel); }
         else { panel->pending_song = 0; return(PLAYLIST_CLOSE); }
     }
     else if (action == TERM_COVER && panel->playlist_id) {
         panel->mode = PLAYLIST_COVER;
         snprintf(panel->cover_input, sizeof panel->cover_input, "%s", panel->cover_uri);
+    }
+    else if (action == TERM_COVER && !panel->playlist_id && !panel->pending_song) {
+        panel->mode = PLAYLIST_SMART_NAME;
+        panel->smart_edit = false;
+        panel->name[0] = panel->genre[0] = '\0';
+    }
+    else if (action == TERM_RENAME && panel->playlist_id && panel->smart) {
+        panel->mode = PLAYLIST_SMART_GENRE;
+        panel->smart_edit = true;
+        if (panel->genre[0] == '\001') { panel->genre[0] = '@'; }
     }
     else if (action == TERM_CREATE && !panel->playlist_id) {
         panel->mode = PLAYLIST_CREATE;
@@ -387,6 +476,14 @@ PlaylistResult playlists_handle(Playlists *panel, TerminalAction action)
             }
             else {
                 panel->playlist_id = id;
+                sqlite3_stmt *stmt = NULL;
+                int result = sqlite3_prepare_v2(panel->db->handle, "SELECT smart_genre FROM saved.playlists WHERE id=?1", -1, &stmt, NULL);
+                if (result == SQLITE_OK) { result = sqlite3_bind_int64(stmt, 1, id); }
+                if (result == SQLITE_OK) { result = sqlite3_step(stmt); }
+                if (result != SQLITE_ROW) { error(panel); sqlite3_finalize(stmt); panel->playlist_id = 0; return(PLAYLIST_CHANGED); }
+                snprintf(panel->genre, sizeof panel->genre, "%s", sqlite3_column_text(stmt, 0));
+                panel->smart = *panel->genre != '\0';
+                sqlite3_finalize(stmt);
                 snprintf(panel->title, sizeof panel->title, "%s", panel->menu.items[selected].label);
                 panel->menu.selected = 0;
                 if (refresh(panel) < 0) { panel->playlist_id = 0; }
@@ -403,9 +500,13 @@ PlaylistResult playlists_handle(Playlists *panel, TerminalAction action)
                 panel->edit_id = id;
                 snprintf(panel->name, sizeof panel->name, "%s", panel->menu.items[selected].label);
             }
+            else if (panel->smart) { snprintf(panel->notice, sizeof panel->notice, "Smart playlist songs follow its genre rule."); }
             else if (write_change(panel, "DELETE FROM saved.playlist_songs WHERE playlist_id=:id AND song_id=:song", panel->playlist_id, id, NULL) == 0) {
                 if (refresh(panel) == 0) { snprintf(panel->notice, sizeof panel->notice, "Song removed from playlist."); }
             }
+        }
+        else if (panel->playlist_id && panel->smart && (action == TERM_MOVE_UP || action == TERM_MOVE_DOWN)) {
+            snprintf(panel->notice, sizeof panel->notice, "Smart playlist order follows the genre.");
         }
         else if (panel->playlist_id && (action == TERM_MOVE_UP || action == TERM_MOVE_DOWN)) {
             if ((action == TERM_MOVE_UP && selected) || (action == TERM_MOVE_DOWN && selected + 1 < panel->menu.count)) {

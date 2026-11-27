@@ -65,6 +65,11 @@
 
 - **BETA FEATURE**: PLAYLIST CREATION ADDED NOW USERS CAN GROUP SONGS HOW THE FUCK THEY WANT and add custom playlist covers (local or online)
 
+- **SMART PLAYLISTS ARE HEREEEEE**: Give the playlist a genre and it finds the matching songs every time you open it. Too lazy to pick a genre? `@favorites` grabs your favorites and `@recent` brings back the tracks that reached the end, newest first. THE PLAYLIST IS DOING THE WORK NOW BABYYYY
+  > Press `p` for playlists, `C` to create a smart one, give it a name, then enter an existing genre or one of those presets. Wanna change the rule? Open the playlist and press `r`. Press `F` on a song in the library, queue, playlist, or player to add or remove it from favorites.
+  >
+  > One rule per smart playlist for now. The rule picks the songs and their order, so no manually adding, removing, or moving songs in there...but covers, shuffle, and repeat still work. History counts tracks that reach the end (even if you seek there); skipping to another track doesn't count. The queue stays as it was when you started playback, and if you add songs to the catalog while the player is running, restart it before playing those new songs.
+
 - Well...we don't have SkyNet anymore...
 
 - Mr. Rick Astley kindly got evacuated to the ring 0 and does not rickroll the user on exit (He did, in fact, give up)

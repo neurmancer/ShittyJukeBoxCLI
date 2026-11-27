@@ -5,7 +5,7 @@
 #include "TUI.h"
 #include "cover_handler.h"
 
-typedef enum { PLAYLIST_BROWSE, PLAYLIST_CREATE, PLAYLIST_RENAME, PLAYLIST_DELETE, PLAYLIST_COVER } PlaylistMode;
+typedef enum { PLAYLIST_BROWSE, PLAYLIST_CREATE, PLAYLIST_RENAME, PLAYLIST_DELETE, PLAYLIST_COVER, PLAYLIST_SMART_NAME, PLAYLIST_SMART_GENRE } PlaylistMode;
 typedef enum { PLAYLIST_CHANGED, PLAYLIST_PLAY, PLAYLIST_CLOSE } PlaylistResult;
 
 typedef struct Playlists {
@@ -22,6 +22,9 @@ typedef struct Playlists {
     int64_t edit_id;
     
     PlaylistMode mode;
+    bool smart;
+    bool smart_edit;
+    char genre[128];
     
     char title[160];
     char name[128];

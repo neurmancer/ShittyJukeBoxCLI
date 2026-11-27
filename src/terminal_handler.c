@@ -188,6 +188,7 @@ static TerminalAction plain_key(unsigned byte)
         case 'f': return(TERM_FOLLOW_LYRICS);
         case 'd': return(TERM_DOWNLOAD);
         case 'D': return(TERM_DOWNLOAD_ALL);
+        case 'F': return(TERM_FAVORITE);
         case 'C': return(TERM_COVER);
         case 'S': return(TERM_SHUFFLE);
         case 'R': return(TERM_REPEAT);

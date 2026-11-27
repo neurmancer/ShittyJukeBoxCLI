@@ -8,7 +8,7 @@
 #include <string.h>
 
 #define DB_APPLICATION_ID 1397375576
-#define DB_VERSION 5
+#define DB_VERSION 6
 
 static int fail(Database *db, const char *message)
 {
@@ -157,6 +157,7 @@ int database_open(Database *db, const char *path)
             "ALTER TABLE songs ADD COLUMN backing_lyrics_uri TEXT NOT NULL DEFAULT '';"
             "PRAGMA user_version=5;") < 0) { goto rollback; }
     }
+    if (version < 6 && execute(db, "CREATE TABLE song_stats(song_id INTEGER PRIMARY KEY REFERENCES songs(id) ON DELETE CASCADE, favorite INTEGER NOT NULL DEFAULT 0, play_count INTEGER NOT NULL DEFAULT 0, last_played INTEGER); PRAGMA user_version=6;") < 0) { goto rollback; }
     if (database_commit(db) < 0) { goto rollback; }
     return(0);
 
@@ -635,4 +636,27 @@ int database_duration_set(Database *db, int64_t id, int64_t milliseconds, DbDura
     if (!sqlite3_changes(db->handle)) { return(fail(db, "Song does not exist")); }
 
     return(0);
+}
+
+int database_favorite_toggle(Database *db, int64_t id, int *favorite)
+{
+    sqlite3_stmt *stmt = NULL;
+    int rc = sqlite3_prepare_v2(db->handle, "INSERT INTO song_stats(song_id,favorite) VALUES(?1,1) ON CONFLICT(song_id) DO UPDATE SET favorite=1-favorite RETURNING favorite", -1, &stmt, NULL);
+    if (rc == SQLITE_OK) { rc = sqlite3_bind_int64(stmt, 1, id); }
+    if (rc == SQLITE_OK) { rc = sqlite3_step(stmt); }
+    if (rc == SQLITE_ROW) { *favorite = sqlite3_column_int(stmt, 0); rc = sqlite3_step(stmt); }
+    if (rc != SQLITE_DONE) { fail(db, sqlite3_errmsg(db->handle)); }
+    sqlite3_finalize(stmt);
+    return(rc == SQLITE_DONE ? 0 : -1);
+}
+
+int database_play_record(Database *db, int64_t id)
+{
+    sqlite3_stmt *stmt = NULL;
+    int rc = sqlite3_prepare_v2(db->handle, "INSERT INTO song_stats(song_id,play_count,last_played) VALUES(?1,1,CAST(strftime('%s','now') AS INTEGER)) ON CONFLICT(song_id) DO UPDATE SET play_count=play_count+1,last_played=CAST(strftime('%s','now') AS INTEGER)", -1, &stmt, NULL);
+    if (rc == SQLITE_OK) { rc = sqlite3_bind_int64(stmt, 1, id); }
+    if (rc == SQLITE_OK) { rc = sqlite3_step(stmt); }
+    if (rc != SQLITE_DONE) { fail(db, sqlite3_errmsg(db->handle)); }
+    sqlite3_finalize(stmt);
+    return(rc == SQLITE_DONE ? 0 : -1);
 }

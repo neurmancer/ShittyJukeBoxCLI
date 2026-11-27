@@ -75,6 +75,8 @@ int database_lyrics_replace(Database *db, int64_t id, const char *lyrics, const 
 int database_lyrics_set(Database *db, int64_t id, const char *lyrics, const char *source_uri);
 int database_backing_lyrics_replace(Database *db, int64_t id, const char *lyrics, const char *source_uri);
 int database_song_get(Database *db, int64_t id, DbSong *song);
+int database_favorite_toggle(Database *db, int64_t id, int *favorite);
+int database_play_record(Database *db, int64_t id);
 
 /* find returns 0 when found, 1 when absent, -1 on error. */
 

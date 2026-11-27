@@ -554,7 +554,7 @@ void tui_player_draw(const TuiPlayer *player, const char *status)
     
     line(rows - 2, columns - 1, FANCY, message);
     line(rows - 1, columns - 1, DIM, player->playback_status ? player->playback_status : "UI preview - audio is not connected");
-    line(rows, columns - 1, DIM, "d:download D:all ,/.:seek s:search p:playlists Q:queue 2:lyrics 3:FFT t:typewriter Esc:back q:quit");
+    line(rows, columns - 1, DIM, "d:download F:favorite ,/.:seek s:search p:playlists Q:queue 2:lyrics 3:FFT Esc:back q:quit");
 
     fflush(stdout);
 }
@@ -1255,7 +1255,7 @@ static void playlist_detail(TuiState *state)
     
     size_t title_x = art_width + 6, title_width = width - title_x - 2;
     
-    text_at(3, title_x, title_width, DIM, "PERSONAL PLAYLIST");
+    text_at(3, title_x, title_width, DIM, panel->smart ? "SMART PLAYLIST" : "PERSONAL PLAYLIST");
     playlist_title(panel->title, 4, title_x, title_width, art_height - 2);
     
     uint64_t milliseconds = 0;
@@ -1324,9 +1324,9 @@ static void playlist_detail(TuiState *state)
         text_at(row, width - 9, 7, DIM, duration);
     }
     
-    if (!menu->count) { text_at(first, 3, width - 5, DIM, "No songs. Use a to add from library."); }
+    if (!menu->count) { text_at(first, 3, width - 5, DIM, panel->smart ? "No songs match this genre." : "No songs. Use a to add from library."); }
     
-    text_at(rows - 5, 3, width - 5, DIM, "Enter: play  x: remove  K/J: move");
+    text_at(rows - 5, 3, width - 5, DIM, panel->smart ? "Enter: play  F: favorite  r: rule" : "Enter: play  x: remove  K/J: move");
     text_at(rows - 4, 3, width - 5, DIM, "C: cover  [ ]: skip  Esc: list  p: close");
     text_at(rows - 3, 3, width - 5, GREEN, panel->notice);
     
@@ -1391,6 +1391,12 @@ static void playlists_overlay(TuiState *state)
         text_at(rows - 2, x + 2, width - 4, DIM, "Enter: save  Ctrl+U: clear  Esc: cancel");
     }
     
+    else if (panel->mode == PLAYLIST_SMART_NAME || panel->mode == PLAYLIST_SMART_GENRE) {
+        text_at(4, x + 2, width - 4, BOLDY, panel->mode == PLAYLIST_SMART_NAME ? "Smart playlist name:" : "Genre, @favorites, or @recent:");
+        text_at(6, x + 2, width - 4, SHE_LOVES_PURPLE, panel->mode == PLAYLIST_SMART_NAME ? panel->name : panel->genre);
+        text_at(8, x + 2, width - 4, DIM, "Use @favorites or @recent for presets.");
+        text_at(rows - 2, x + 2, width - 4, DIM, "Enter: next/save  Esc: cancel");
+    }
     else if (panel->mode == PLAYLIST_CREATE || panel->mode == PLAYLIST_RENAME) {
         text_at(4, x + 2, width - 4, BOLDY, panel->mode == PLAYLIST_CREATE ? "New playlist name:" : "Rename playlist:");
     
@@ -1433,9 +1439,9 @@ static void playlists_overlay(TuiState *state)
         if (!menu->count) { text_at(4, x + 2, width - 4, DIM, panel->playlist_id ? "No songs. Use a to add from library." : "No playlists. Press c to create."); }
     
         text_at(rows - 3, x + 2, width - 4, DIM, panel->playlist_id ? "Enter: play  x: remove  K/J: move" :
-                panel->pending_song ? "Enter: add song  c: new playlist" : "Enter: open  c: create  r: rename");
+                panel->pending_song ? "Enter: add song  c: new playlist" : "Enter: open  c: create  C: smart");
     
-        text_at(rows - 2, x + 2, width - 4, DIM, panel->playlist_id ? "a: add to playlist  Esc: list  p: close" : "x: delete  p / Esc: close");
+        text_at(rows - 2, x + 2, width - 4, DIM, panel->playlist_id ? "a: add to playlist  Esc: list  p: close" : "r: rename  x: delete  p / Esc: close");
     }
 
     text_at(rows - 1, x + 2, width - 4, GREEN, panel->notice);

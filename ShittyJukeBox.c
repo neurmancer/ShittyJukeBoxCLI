@@ -409,6 +409,7 @@ int main(int argc, char **argv)
     char download_status[512] = "";
     char seek_status[160] = "";
     char volume_status[96] = "";
+    char favorite_status[256] = "";
     char playback_status[256] = "Choose a song to start playback";
     AudioStatus last_audio = {.state = AUDIO_IDLE};
     uint64_t handled_end = 0;
@@ -428,7 +429,7 @@ int main(int argc, char **argv)
             (ui.screen == SCREEN_LYRICS && (timed_lyrics.count || backing_lyrics.count) && player.lyrics_visible));
         int refresh_ms = timed_view ? 10 : ui.screen == SCREEN_VISUALIZER ? 33 : 100;
         terminal_text_mode(!ui.quit_requested && ((ui.screen == SCREEN_SONGS && ui.search_editing && ui.overlay == OVERLAY_NONE) ||
-                           (ui.overlay == OVERLAY_PLAYLISTS && (playlists.mode == PLAYLIST_CREATE || playlists.mode == PLAYLIST_RENAME || playlists.mode == PLAYLIST_COVER))));
+                           (ui.overlay == OVERLAY_PLAYLISTS && (playlists.mode == PLAYLIST_CREATE || playlists.mode == PLAYLIST_RENAME || playlists.mode == PLAYLIST_COVER || playlists.mode == PLAYLIST_SMART_NAME || playlists.mode == PLAYLIST_SMART_GENRE))));
         TerminalAction action = terminal_read(refresh_ms);
         if (terminal_signal() || action == TERM_EOF) { break; }
         if (action == TERM_ERROR) { error = errno; break; }
@@ -487,6 +488,26 @@ int main(int argc, char **argv)
                 ui.lyrics_top = player.lyric_active == SIZE_MAX || player.lyric_active < 2 ? 0 : player.lyric_active - 2;
             }
             ui.status = seek_status;
+            handled = true;
+        }
+        else if (action == TERM_FAVORITE) {
+            int64_t id = 0;
+            if (ui.overlay == OVERLAY_PLAYLISTS && playlists.mode == PLAYLIST_BROWSE && playlists.playlist_id && playlists.menu.selected < playlists.menu.count) { id = playlists.ids[playlists.menu.selected]; }
+            else if (ui.overlay == OVERLAY_QUEUE && queue.selected < queue.count) {
+                size_t index = selection.order ? selection.order[queue.selected] : queue.selected;
+                id = playback_section(&library, selection.genre)->songs[index].id;
+            }
+            else if (ui.overlay == OVERLAY_NONE && ui.screen == SCREEN_SONGS) {
+                TuiMenu *menu = ui.menus[SCREEN_SONGS];
+                if (menu->selected < menu->count) { id = ui.search_active ? library.sections[0].songs[library.search_indices[menu->selected]].id : library.sections[selected_genre].songs[menu->selected].id; }
+            }
+            else if (ui.overlay == OVERLAY_NONE && selection.song) { id = selection.song->id; }
+            int favorite = 0;
+            if (!id) { snprintf(favorite_status, sizeof favorite_status, "Select a song first."); }
+            else if (database_favorite_toggle(&db, id, &favorite) < 0) { snprintf(favorite_status, sizeof favorite_status, "Favorite: %s", database_error(&db)); }
+            else { snprintf(favorite_status, sizeof favorite_status, "%s favorites.", favorite ? "Added to" : "Removed from"); }
+            if (ui.overlay == OVERLAY_PLAYLISTS) { snprintf(playlists.notice, sizeof playlists.notice, "%s", favorite_status); }
+            else { ui.status = favorite_status; }
             handled = true;
         }
         else if (action == TERM_DOWNLOAD || action == TERM_DOWNLOAD_ALL) {
@@ -777,6 +798,7 @@ int main(int argc, char **argv)
             }
             if (status.state == AUDIO_FINISHED && handled_end != status.generation) {
                 handled_end = status.generation;
+                if (database_play_record(&db, selection.song->id) < 0) { snprintf(favorite_status, sizeof favorite_status, "History: %s", database_error(&db)); ui.status = favorite_status; }
                 SongMenu *section = playback_section(&library, selection.genre);
                 bool advance = player.repeat || player.repeat_playlist || queue_position(&selection) + 1 < section->count;
                 if (advance) {

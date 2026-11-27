@@ -85,7 +85,8 @@ Print usage information and exit.
 Keys are case-sensitive.
 Available actions depend on the current screen; the footer shows controls
 for that screen.
-Printable keys enter text while editing a search, playlist name, or cover path.
+Printable keys enter text while editing a search, playlist name, smart playlist
+rule, or cover path.
 .SS Navigation
 .TP
 .B "Arrow keys, h j k l"
@@ -158,6 +159,10 @@ or the current song from the player.
 .TP
 .B D
 Download all songs in the catalog.
+.TP
+.B F
+Toggle the favorite status of the selected song in the song list, queue, or
+open playlist, or of the current song in the player.
 .SS Jumping to lyrics
 For timed LRC lyrics, use Up/Down or h/j/k/l in the lyrics view to select a line.
 The selected line is highlighted at the top of the displayed lyrics;
@@ -251,13 +256,38 @@ Delete the selected playlist, or remove the selected song from an open playlist.
 Move the selected playlist song up or down.
 .TP
 .B C
-Edit the open playlist's cover path or URL.
+Create a smart playlist from the playlist list, or edit the open
+playlist's cover path or URL.
 .TP
 .B "S, R"
 Toggle shuffle or track repeat while browsing an open playlist.
 .TP
 .B "[, ]"
 Play the previous or next track while browsing an open playlist.
+.PP
+To create a smart playlist, press C in the playlist list, enter a name, and
+then enter one rule: an existing genre name,
+.B @favorites
+for favorite songs, or
+.B @recent
+for songs that have reached the end of playback. Press Enter after each value,
+or Esc to cancel. Open the playlist and press r to change its rule.
+.PP
+The song list is calculated from the selected library whenever the playlist
+is opened. Genre rules use genre order; favorites are ordered by title, and
+recent songs by their last completed playback, newest first. Recent timestamps
+have one-second precision, so tracks completed in the same second may not be
+in exact completion order. Songs cannot be added, removed, or reordered
+manually in a smart playlist. Smart
+playlists can be renamed or deleted from the playlist list and support covers,
+shuffle, and repeat. Playback uses a queue snapshot, so changes to the library
+do not alter a queue already playing. Restart the player before playing songs
+added to the catalog while it was running.
+.PP
+Smart playlists currently support one rule each. Playback is recorded when a
+track reaches the end, including after seeking to the end; skipping directly
+to another track does not count as a completed play. Favorite status and
+history belong to the selected catalog or local library.
 .SH SESSIONS
 On normal exit or a handled termination signal, the player saves the queue,
 current track and position, volume, shuffle order, and track/queue repeat mode.
