@@ -520,6 +520,8 @@ void tui_player_draw(const TuiPlayer *player, const char *status)
 
     for (size_t i = 0; i < PLAYER_CONTROL_COUNT; ++i) {
 
+        if (player->radio && i != PLAYER_PLAY) { continue; }
+
         bool enabled = (i == PLAYER_SHUFFLE && player->shuffle) || (i == PLAYER_REPEAT && (player->repeat || player->repeat_playlist));
 
         const char *style = enabled ? (i == player->selected ? GREEN_ACTIVE : GREEN_BOLD) :
@@ -554,7 +556,8 @@ void tui_player_draw(const TuiPlayer *player, const char *status)
     
     line(rows - 2, columns - 1, FANCY, message);
     line(rows - 1, columns - 1, DIM, player->playback_status ? player->playback_status : "UI preview - audio is not connected");
-    line(rows, columns - 1, DIM, "d:download F:favorite ,/.:seek s:search p:playlists Q:queue 2:lyrics 3:FFT Esc:back q:quit");
+    line(rows, columns - 1, DIM, player->radio ? "Space:pause Up/Down:volume 2:captions 3:FFT t:typewriter q:quit" :
+         "d:download F:favorite ,/.:seek s:search p:playlists Q:queue 2:lyrics 3:FFT Esc:back q:quit");
 
     fflush(stdout);
 }
@@ -922,7 +925,8 @@ static void pending_screen(const TuiState *state)
     else { line(6, width, DIM, "Waiting for divine intervention."); }
 
     line(rows - 1, width, FANCY, state->status);
-    line(rows, width, DIM, "Up/Down:line Enter:jump f:follow ,/.:seek 1:player 3:FFT q:quit");
+    line(rows, width, DIM, player && player->radio ? "j/k:line f:follow Space:pause 1:player 3:FFT t:typewriter q:quit" :
+         "Up/Down:line Enter:jump f:follow ,/.:seek 1:player 3:FFT q:quit");
 }
 
 static void visualizer_draw(const TuiState *state)
@@ -1030,7 +1034,8 @@ static void visualizer_draw(const TuiState *state)
              state->status ? state->status : "");
     
     line(rows - 2, width, FANCY, status);
-    line(rows - 1, width, DIM, "Space:play/pause Up/Down:volume ,/.:seek d:download D:all Q:queue");
+    line(rows - 1, width, DIM, state->player && state->player->radio ? "Space:play/pause Up/Down:volume" :
+         "Space:play/pause Up/Down:volume ,/.:seek d:download D:all Q:queue");
     line(rows, width, DIM, "1:player 2:lyrics 3:FFT Tab:next Esc:back q:quit");
 }
 

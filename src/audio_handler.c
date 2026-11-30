@@ -41,6 +41,7 @@ struct AudioPlayer {
     bool priming;
     atomic_uint_fast64_t generation;
     char *pending_uri;
+    bool pending_live;
     
     int16_t sample_history[SAMPLE_HISTORY][2];
     uint64_t sample_total;
@@ -485,7 +486,7 @@ static bool take_preload(Playback *play, const char *uri, StreamCache **cache)
     return(*cache != NULL);
 }
 
-static void play_track(AudioPlayer *player, uint64_t generation, const char *uri)
+static void play_track(AudioPlayer *player, uint64_t generation, const char *uri, bool live)
 {
     
     Playback play = {.player = player, .generation = generation, .discard_until = -1};
@@ -509,7 +510,7 @@ static void play_track(AudioPlayer *player, uint64_t generation, const char *uri
     if (!format || !url) { goto done; }
     
     format->interrupt_callback = (AVIOInterruptCB){interrupt_io, &play};
-    if (!strncmp(url, "http://", 7) || !strncmp(url, "https://", 8)) {
+    if (!live && (!strncmp(url, "http://", 7) || !strncmp(url, "https://", 8))) {
         stage = "Buffering stream";
         if (!take_preload(&play, uri, &cache) && !cancelled(&play)) { cache = cache_start(player, url); }
         if (!cache || cancelled(&play)) { goto done; }
@@ -621,7 +622,7 @@ static void play_track(AudioPlayer *player, uint64_t generation, const char *uri
     
     pthread_mutex_lock(&player->mutex);
     if (!cancelled(&play)) {
-        player->status.seekable = duration >= 0 && (!format->pb || (format->pb->seekable & AVIO_SEEKABLE_NORMAL));
+        player->status.seekable = !live && duration >= 0 && (!format->pb || (format->pb->seekable & AVIO_SEEKABLE_NORMAL));
         if (!player->status.seekable) {
             atomic_store(&player->seek_pending, false);
             player->status.position_ms = 0;
@@ -734,6 +735,9 @@ done:
             char reason[AV_ERROR_MAX_STRING_SIZE], message[256];
             av_strerror(result, reason, sizeof reason);
             snprintf(message, sizeof message, "%s: %s", stage, reason);
+            pthread_mutex_lock(&player->mutex);
+            if (!cancelled(&play)) { player->status.error_code = result; }
+            pthread_mutex_unlock(&player->mutex);
             publish(&play, AUDIO_FAILED, message);
         }
     }
@@ -775,12 +779,13 @@ static void *worker(void *opaque)
         if (atomic_load(&player->quitting)) { pthread_mutex_unlock(&player->mutex); break; }
         
         char *uri = player->pending_uri;
+        bool live = player->pending_live;
         player->pending_uri = NULL;
         
         uint64_t generation = atomic_load(&player->generation);
         
         pthread_mutex_unlock(&player->mutex);
-        play_track(player, generation, uri);
+        play_track(player, generation, uri, live);
         free(uri);
         uri = NULL;
     }
@@ -857,7 +862,7 @@ int audio_play(AudioPlayer *player, int64_t song_id, const char *uri)
     return(audio_play_at(player, song_id, uri, 0, false));
 }
 
-int audio_play_at(AudioPlayer *player, int64_t song_id, const char *uri, int64_t position_ms, bool paused)
+static int audio_request(AudioPlayer *player, int64_t song_id, const char *uri, int64_t position_ms, bool paused, bool live)
 {
     if (!uri || !*uri || position_ms < 0) { return(-1); }
     
@@ -877,6 +882,7 @@ int audio_play_at(AudioPlayer *player, int64_t song_id, const char *uri, int64_t
     free(player->pending_uri);
     
     player->pending_uri = copy;
+    player->pending_live = live;
     
     uint64_t generation = atomic_fetch_add(&player->generation, 1) + 1;
     
@@ -896,6 +902,16 @@ int audio_play_at(AudioPlayer *player, int64_t song_id, const char *uri, int64_t
 
 
     return(0);
+}
+
+int audio_play_at(AudioPlayer *player, int64_t song_id, const char *uri, int64_t position_ms, bool paused)
+{
+    return(audio_request(player, song_id, uri, position_ms, paused, false));
+}
+
+int audio_play_live(AudioPlayer *player, const char *uri)
+{
+    return(audio_request(player, 0, uri, 0, false, true));
 }
 
 void audio_pause(AudioPlayer *player, bool paused)

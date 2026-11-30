@@ -1,4 +1,4 @@
-.TH RP 1 "2026-10-02" "rp" "User Commands"
+.TH RP 1 "2026-11-30" "rp" "User Commands"
 .SH NAME
 rp \- terminal music player with streaming and offline libraries
 .SH SYNOPSIS
@@ -11,6 +11,12 @@ rp \- terminal music player with streaming and offline libraries
 .B rp \-\-path
 .I directory
 .RI [ options ]
+.br
+.B rp \-radioport
+.I URL
+.br
+.B rp \-\-radioport
+.I URL
 .br
 .B rp \-\-import\-lrc
 .I song_id file
@@ -31,6 +37,7 @@ A development build uses paths relative to the current working directory.
 .PP
 The last session is restored automatically with playback paused.
 Press Play to continue from the saved position.
+Radio mode instead opens a single Internet stream without restoring a session.
 .SH OPTIONS
 .TP
 .BI \-\-db " file"
@@ -55,6 +62,16 @@ Scan and play a local MP3 library rooted at
 This option selects offline mode.
 See
 .BR "LOCAL LIBRARIES" .
+.TP
+.BI \-radioport " URL"
+.TQ
+.BI \-\-radioport " URL"
+Listen to a direct HTTP(S) audio stream or a YouTube video in radio mode.
+This option must be used alone; it cannot be combined with other options.
+Quote URLs containing shell metacharacters such as
+.BR & .
+See
+.BR "RADIO MODE" .
 .TP
 .BI \-\-cover " file"
 Override the album artwork used during playback.
@@ -85,6 +102,8 @@ Print usage information and exit.
 Keys are case-sensitive.
 Available actions depend on the current screen; the footer shows controls
 for that screen.
+Radio mode uses a smaller set of controls described under
+.BR "RADIO MODE" .
 Printable keys enter text while editing a search, playlist name, smart playlist
 rule, or cover path.
 .SS Navigation
@@ -182,7 +201,7 @@ Use jukebox-add when adding or editing a song to import the optional backing
 vocals file, or update just that track with:
 .PP
 .nf
-./jukebox-add --db jukebox.db --backing-lyrics SONG_ID
+\&./jukebox-add --db jukebox.db --backing-lyrics SONG_ID
 .fi
 .PP
 Choose l to import or replace the backing LRC, n to clear it, or Enter to keep
@@ -202,14 +221,13 @@ on the lead track; backing cues follow the playback position and appear with
 the current lead line when it is in view.
 Displaying overlapping vocals requires at least 32 columns and 9 rows.
 .SS Online buffering
-HTTP(S) tracks are downloaded completely into a temporary disk cache before
-playback starts.
-The interface displays buffering progress during this initial wait.
-Playback and seeking then read the local cache without issuing HTTP range
-requests, so seeking does not depend on the server accepting them.
+Catalog HTTP(S) tracks are downloaded into a temporary disk cache while
+they play. Playback starts after initial buffering, without waiting for the
+complete download.
+Playback and seeking read the local cache without issuing HTTP range
+requests; seeking to data that has not arrived yet may need to wait.
 .PP
-Each track's cache is limited to 512 MiB, with a five-minute total buffering
-deadline and a 15-second network I/O timeout.
+Each track's cache is limited to 512 MiB, with a 15-second network I/O timeout.
 Failed or incomplete transfers produce a playback error.
 Skipping, stopping, or quitting cancels buffering; the temporary file is
 closed and removed when the track closes.
@@ -222,6 +240,7 @@ Only one upcoming track is preloaded. Queue changes replace an obsolete preload.
 Playback reuses the completed cache or waits for an existing transfer to finish.
 A failed preload is retried normally when that track is played.
 Preloading reduces network waits but does not provide gapless audio playback.
+Radio mode reads directly from its stream and does not use this disk cache.
 .SS Editing the queue
 Press Q to open the queue and select an upcoming song with Up/Down or j/k.
 The current song and earlier entries cannot be moved or removed.
@@ -288,6 +307,52 @@ Smart playlists currently support one rule each. Playback is recorded when a
 track reaches the end, including after seeking to the end; skipping directly
 to another track does not count as a completed play. Favorite status and
 history belong to the selected catalog or local library.
+.SH RADIO MODE
+Radio mode plays one HTTP(S) stream or YouTube video through the player,
+lyrics, and visualizer views. It reads audio as it arrives and does not use
+the catalog's temporary disk cache. It does not open the library or its queue,
+restore or save a session, or expose MPRIS controls.
+.PP
+For YouTube URLs, the built-in extractor first looks for a directly playable
+audio URL or live manifest. If it cannot find or play one, radio mode tries
+the optional
+.B yt-dlp
+program. YouTube can require additional JavaScript runtime support or reject
+individual streams. When a URL resolved by yt-dlp returns HTTP 403, radio mode
+retries it up to twice before showing the error.
+.PP
+For YouTube videos, radio mode also uses yt-dlp in the background to look up
+available captions. It prefers manually provided captions to automatic ones;
+within each group it tries the user's language, then English, then another
+available language. Timed captions appear in the lyrics view and follow the
+audio playback clock. Captions may contain spoken words rather than song
+lyrics. If yt-dlp is unavailable, a video has no supported captions, or the
+caption request fails, the lyrics view shows a message instead.
+Captions for live broadcasts and non-YouTube streams are not supported.
+.PP
+In radio mode, use these controls:
+.TP
+.B "Space"
+Pause or resume playback.
+.TP
+.B "Up, Down"
+Raise or lower the volume.
+.TP
+.B "1, 2, 3"
+Show the player, captions, or visualizer; Tab cycles between these views.
+.TP
+.B "j, k, h, l, g, G"
+Browse captions in the lyrics view. Press f to follow playback again.
+.TP
+.B t
+Open or close the typewriter style panel in the player or lyrics view.
+.TP
+.B "q, Ctrl-D"
+Quit radio mode immediately.
+.PP
+Seeking and jumping to caption lines are unavailable in radio mode, including
+for finite YouTube videos. Queue, playlist, download, and favorite controls
+apply to the regular player rather than a radio stream.
 .SH SESSIONS
 On normal exit or a handled termination signal, the player saves the queue,
 current track and position, volume, shuffle order, and track/queue repeat mode.
@@ -299,7 +364,7 @@ named by appending
 .B .session
 to the database filename.
 Writes replace the file atomically.
-Preview mode and lyrics imports leave saved sessions unchanged.
+Preview mode, radio mode, and lyrics imports leave saved sessions unchanged.
 .PP
 Songs removed from the catalog are skipped. If the current song is unavailable,
 the first remaining song in playback order is selected at the beginning.
@@ -426,6 +491,22 @@ rp
 .RE
 .fi
 .PP
+Listen to an Internet radio stream:
+.PP
+.nf
+.RS
+rp \-\-radioport "https://example.com/live-stream"
+.RE
+.fi
+.PP
+Listen to a YouTube video:
+.PP
+.nf
+.RS
+rp \-radioport "https://www.youtube.com/watch?v=VIDEO_ID"
+.RE
+.fi
+.PP
 Play downloaded songs:
 .PP
 .nf
@@ -477,7 +558,7 @@ Termination after a handled signal.
 .SH NOTES
 An interactive terminal is required for the player interface.
 Artwork is optional; playback does not require a graphics-capable terminal.
-MPRIS controls are exposed on the session D-Bus when available,
+In the regular player, MPRIS controls are exposed on the session D-Bus when available,
 allowing compatible clients such as
 .B playerctl
 to control playback.

@@ -81,6 +81,7 @@ typedef struct {
     bool shuffle;
     bool repeat;
     bool repeat_playlist;
+    bool radio;
 } TuiPlayer;
 
 /* TUI_SELECTED demands songs other controls fucks with the local UI state.

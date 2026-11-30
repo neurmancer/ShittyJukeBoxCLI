@@ -66,7 +66,7 @@ if [[ "$1" == --system-clean ]]; then
 fi
 
 # These are the dependencies of the player target, not the optional song importer.
-modules=(sqlite3 libavformat libavcodec libavutil libswresample libswscale sdl2 lua5.4 gio-2.0)
+modules=(sqlite3 libavformat libavcodec libavutil libswresample libswscale sdl2 lua5.4 gio-2.0 json-glib-1.0)
 missing=()
 check_dependencies() {
     missing=()
@@ -121,6 +121,8 @@ if (( ${#missing[@]} )); then
             apt-get:sdl2) package=libsdl2-dev ;;
             pacman:gio-2.0) package=glib2 ;;
             apt-get:gio-2.0) package=libglib2.0-dev ;;
+            pacman:json-glib-1.0) package=json-glib ;;
+            apt-get:json-glib-1.0) package=libjson-glib-dev ;;
             pacman:lua5.4) package=lua54 ;;
             apt-get:lua5.4) package=liblua5.4-dev ;;
         esac

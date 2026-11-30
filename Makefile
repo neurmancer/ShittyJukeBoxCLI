@@ -11,19 +11,21 @@ AUDIO_CFLAGS = $(shell pkg-config --cflags $(AUDIO_PACKAGES))
 AUDIO_LIBS = $(shell pkg-config --libs $(AUDIO_PACKAGES))
 MPRIS_CFLAGS = $(shell pkg-config --cflags gio-2.0)
 MPRIS_LIBS = $(shell pkg-config --libs gio-2.0)
+JSON_CFLAGS = $(shell pkg-config --cflags json-glib-1.0)
+JSON_LIBS = $(shell pkg-config --libs json-glib-1.0)
 
 TARGET = rp
 DB ?= jukebox.db
 SOURCES = ShittyJukeBox.c src/audio_handler.c src/lyrics_handler.c src/lyrics_worker.c src/offline.c \
-          src/terminal_handler.c src/TUI.c src/database.c src/cover_handler.c src/fft.c src/visualizer.c src/shuffle.c src/playlists.c src/config.c src/mpris.c src/session.c
+          src/terminal_handler.c src/TUI.c src/database.c src/cover_handler.c src/fft.c src/visualizer.c src/shuffle.c src/playlists.c src/config.c src/mpris.c src/session.c src/radio.c src/youtube.c src/radio_captions.c
 HEADERS = $(wildcard src/*.h)
 
-.PHONY: all run clean test test-audio test-mpris test-offline test-seek test-stream-cache test-session add-song add-songs
+.PHONY: all run clean test test-audio test-mpris test-offline test-seek test-stream-cache test-session test-youtube test-radio-captions add-song add-songs
 
 all: $(TARGET) jukebox-add
 
 $(TARGET): $(SOURCES) $(HEADERS)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(AUDIO_CFLAGS) $(LUA_CFLAGS) $(MPRIS_CFLAGS) -pthread $(SOURCES) $(LDFLAGS) $(LDLIBS) $(AUDIO_LIBS) $(LUA_LIBS) $(MPRIS_LIBS) -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(AUDIO_CFLAGS) $(LUA_CFLAGS) $(MPRIS_CFLAGS) $(JSON_CFLAGS) -pthread $(SOURCES) $(LDFLAGS) $(LDLIBS) $(AUDIO_LIBS) $(LUA_LIBS) $(MPRIS_LIBS) $(JSON_LIBS) -o $@
 
 run: $(TARGET)
 	./$(TARGET)
@@ -54,6 +56,14 @@ test-stream-cache:
 
 test-mpris: $(TARGET)
 	dbus-run-session -- python3 tests/mpris_check.py
+
+test-youtube:
+	@binary=$$(mktemp); trap 'rm -f "$$binary"' EXIT; \
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc $(AUDIO_CFLAGS) $(JSON_CFLAGS) tests/youtube_check.c src/youtube.c $(LDFLAGS) $(AUDIO_LIBS) $(JSON_LIBS) -o "$$binary" && "$$binary"
+
+test-radio-captions:
+	@binary=$$(mktemp); trap 'rm -f "$$binary"' EXIT; \
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc $(AUDIO_CFLAGS) $(JSON_CFLAGS) tests/radio_captions_check.c src/radio_captions.c src/lyrics_handler.c $(LDFLAGS) $(AUDIO_LIBS) $(JSON_LIBS) -o "$$binary" && "$$binary"
 
 IMPORT_PACKAGES = libcurl libxml-2.0
 

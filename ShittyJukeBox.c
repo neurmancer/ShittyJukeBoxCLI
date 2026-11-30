@@ -8,6 +8,7 @@
 #include "src/mpris.h"
 #include "src/offline.h"
 #include "src/session.h"
+#include "src/radio.h"
 #include <glib.h>
 #include <errno.h>
 #ifdef RP_SYSTEM_INSTALL
@@ -228,9 +229,12 @@ int main(int argc, char **argv)
     bool offline = false;
     const char *music_path = NULL;
     const char *lrc_path = NULL;
+    const char *radio_url = NULL;
     int64_t lrc_song = 0;
     for (int i = 1; i < argc; ++i) {
-        if (!strcmp(argv[i], "--preview")) { preview = true; }
+        if ((!strcmp(argv[i], "-radioport") || !strcmp(argv[i], "--radioport")) && i + 1 < argc && !radio_url) { radio_url = argv[++i]; }
+
+        else if (!strcmp(argv[i], "--preview")) { preview = true; }
 
         else if (!strcmp(argv[i], "--offline")) { offline = true; }
 
@@ -258,9 +262,15 @@ int main(int argc, char **argv)
         else {
             fprintf(stderr, "Usage: %s [--db jukebox.db] [--config config/theme.lua] [--preview] [--cover album.png] [--import-lrc SONG_ID FILE]\n"
                             "  --offline              Play downloaded MP3s from ~/.rp/songs\n"
-                            "  --path DIR             Play local MP3s; subfolders are genres, root files appear in All\n", argv[0]);
+                            "  --path DIR             Play local MP3s; subfolders are genres, root files appear in All\n"
+                            "  -radioport URL         Listen to an internet stream or YouTube video\n", argv[0]);
             return(strcmp(argv[i], "--help") ? 1 : 0);
         }
+    }
+
+    if (radio_url) {
+        if (argc != 3) { fprintf(stderr, "-radioport cannot be combined with other options.\n"); return(1); }
+        return(radio_run(radio_url));
     }
 
     if (offline && database_explicit) {

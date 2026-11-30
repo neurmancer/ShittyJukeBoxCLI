@@ -204,8 +204,9 @@ The build also uses platform C/math/thread libraries and external development to
 
 ## Embedded material and attribution status
 
-- **OLED bitmap font:** the `font[95][5]` table in [oled_support/sjb_oled.c](oled_support/sjb_oled.c) has no recorded upstream source, author, or license in that file. Its provenance remains unverified. No third-party license is assigned to it here; its origin and permission need to be established before claiming a complete attribution inventory for the OLED helper.
-- **FFT code:** [src/fft.h](src/fft.h) identifies the FFT as the author's own reused implementation. No separate third-party copyright notice was found in `src/fft.c` or `src/fft.h`; this document does not attribute it to an unrelated FFT library.
+
+- **FFT code:** [src/fft.h](src/fft.h) identifies the FFT as the author's own reused implementation. No separate third-party copyright notice was found in `src/fft.c` or `src/fft.h`; this document does not attribute it to an unrelated FFT library (tho it's MIT fuck even unlicensed go feral with it).
+
 - **Terminal graphics:** [src/terminal_handler.h](src/terminal_handler.h) credits fastfetch as inspiration for the Kitty graphics approach. That comment identifies inspiration, not a specific copied source file. It is not evidence for assigning a fastfetch license to this implementation.
 
 ## Music, lyrics, artwork, and external services

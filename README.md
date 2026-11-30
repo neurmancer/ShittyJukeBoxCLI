@@ -82,6 +82,12 @@
 
 - Session persistance(allegedly) 
 
+- Well I lowkey started experimenting with yt-dlp and making radioport an actual radio so here is the beta feature:
+```sh
+rp --radioport "youtube link"
+```
+> that starts to TUI after trying to obtain neccessary data through first, with my implementation then with a yt-dlp fallback and starts the audio. FFT works, Metadata gets displayed and the best part lyrics partially work (if original video has subtitles). Seeking through the audio using lyrics is **not** possible at the moment
+
 ---
 
 

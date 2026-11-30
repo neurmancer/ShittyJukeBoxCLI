@@ -13,7 +13,9 @@ songdata.h
 /playlists.db-shm
 /tests
 /tests/*
-!tests/session_check.py
+!/tests/
+!/tests/youtube_check.c
+!/tests/radio_captions_check.c
 *.db.session
 /jukebox-add
 /legacy-backup/
