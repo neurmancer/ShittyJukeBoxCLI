@@ -335,6 +335,7 @@ int main(int argc, char **argv)
         {"Genres", TUI_BUTTON, true, false, NULL},
         {"Settings", TUI_BUTTON, true, false, NULL},
         {"Player", TUI_BUTTON, true, false, NULL},
+        {"Radio", TUI_BUTTON, true, false, NULL},
         {"Quit", TUI_BUTTON, true, false, NULL}
     };
     
@@ -345,7 +346,7 @@ int main(int argc, char **argv)
     };
     
     TuiMenu menus[] = {
-        {.title = "ShittyJukeBox", .items = home_items, .count = 4, .wrap = true},
+        {.title = "ShittyJukeBox", .items = home_items, .count = 5, .wrap = true},
         {.title = "Genres", .items = library.items, .count = library.count, .wrap = true},
         {.title = "Settings", .items = settings_items, .count = 3}
     };
@@ -410,6 +411,7 @@ int main(int argc, char **argv)
     };
     tui_state_init(&ui, preview ? SCREEN_PLAYER : SCREEN_HOME);
     int error = 0;
+    int radio_signal = 0;
     size_t selected_genre = 0;
     bool search_from_player = false;
     PlaybackSelection selection = {
@@ -699,6 +701,22 @@ int main(int argc, char **argv)
                     if (ui.screen == SCREEN_SETTINGS) { ui.status = "Loop playback is saved on exit."; }
                 }
 
+                else if (selected == 3) {
+                    AudioStatus previous = {0};
+                    bool radio_played = false;
+                    int radio_result = radio_menu(audio, &previous, &radio_played);
+                    if (radio_result >= 128) { radio_signal = radio_result - 128; running = false; }
+                    else if (radio_result < 0) { error = errno ? errno : EIO; running = false; }
+                    else {
+                        player.show_cover = false;
+                        if (radio_played && selection.song && previous.state != AUDIO_IDLE) {
+                            int64_t position = previous.position_ms > 0 ? previous.position_ms : 0;
+                            start_song_at(audio, &ui, &library, &selection, selection.genre, selection.index, position, true);
+                        }
+                        else if (selection.song) { cover_request(selection.covers, selection.cover_override ? selection.cover_override : selection.song->cover_uri); }
+                        ui.status = "";
+                    }
+                }
                 else { tui_quit_request(&ui); }
             }
 
@@ -868,6 +886,7 @@ int main(int argc, char **argv)
     }
 
     int signal_number = terminal_signal();
+    if (!signal_number) { signal_number = radio_signal; }
     char session_error[512] = "";
     if (!preview) {
         audio_pause(audio, true);

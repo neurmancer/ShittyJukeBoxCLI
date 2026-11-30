@@ -68,17 +68,17 @@ static char *radio_source(const char *url, int *native)
     return(youtube_fallback(url));
 }
 
-int radio_run(const char *url)
+static int radio_play(const char *url, const char *name, AudioPlayer *shared)
 {
     int native = 0;
     char *source = radio_source(url, &native);
     if (!source) { return(1); }
     char error[256];
-    AudioPlayer *audio = audio_create(error, sizeof error);
+    AudioPlayer *audio = shared ? shared : audio_create(error, sizeof error);
     if (!audio) { fprintf(stderr, "Radio: %s\n", error); g_free(source); return(1); }
     if (terminal_init() < 0) {
         perror("Cannot initialize terminal");
-        audio_destroy(audio);
+        if (!shared) { audio_destroy(audio); }
         g_free(source);
         return(1);
     }
@@ -94,7 +94,7 @@ int radio_run(const char *url)
     spectrum_init(&spectrum);
     char *caption_message = g_strdup(youtube ? "Loading YouTube captions..." : "Captions are unavailable for this stream.");
     RadioCaptions *captions = youtube ? radio_captions_start(url) : NULL;
-    TuiPlayer player = {.artist = "", .title = youtube ? "YouTube" : "Internet radio", .album = "Radio stream",
+    TuiPlayer player = {.artist = "", .title = name && *name ? name : youtube ? "YouTube" : "Internet radio", .album = "Radio stream",
                         .timed_lyrics = &lyrics, .backing_lyrics = &backing, .lyrics = caption_message,
                         .lyric_active = SIZE_MAX, .lyrics_visible = true, .selected = PLAYER_PLAY,
                         .radio = true, .song_id = -1};
@@ -175,7 +175,23 @@ int radio_run(const char *url)
     radio_captions_free(captions);
     lyrics_free(&lyrics);
     g_free(caption_message);
-    audio_destroy(audio);
+    if (shared) { audio_stop(audio); }
+    else { audio_destroy(audio); }
     g_free(retry_url);
     return(signal_number ? 128 + signal_number : result);
+}
+
+int radio_run(const char *url)
+{
+    return(radio_run_named(url, NULL));
+}
+
+int radio_run_named(const char *url, const char *name)
+{
+    return(radio_play(url, name, NULL));
+}
+
+int radio_run_shared(const char *url, const char *name, AudioPlayer *audio)
+{
+    return(radio_play(url, name, audio));
 }

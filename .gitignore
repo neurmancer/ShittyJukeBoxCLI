@@ -16,6 +16,7 @@ songdata.h
 !/tests/
 !/tests/youtube_check.c
 !/tests/radio_captions_check.c
+!/tests/radio_search_check.c
 *.db.session
 /jukebox-add
 /legacy-backup/

@@ -17,10 +17,10 @@ JSON_LIBS = $(shell pkg-config --libs json-glib-1.0)
 TARGET = rp
 DB ?= jukebox.db
 SOURCES = ShittyJukeBox.c src/audio_handler.c src/lyrics_handler.c src/lyrics_worker.c src/offline.c \
-          src/terminal_handler.c src/TUI.c src/database.c src/cover_handler.c src/fft.c src/visualizer.c src/shuffle.c src/playlists.c src/config.c src/mpris.c src/session.c src/radio.c src/youtube.c src/radio_captions.c
+          src/terminal_handler.c src/TUI.c src/database.c src/cover_handler.c src/fft.c src/visualizer.c src/shuffle.c src/playlists.c src/config.c src/mpris.c src/session.c src/radio.c src/youtube.c src/radio_captions.c src/radio_menu.c src/radio_search.c src/radio_stations.c
 HEADERS = $(wildcard src/*.h)
 
-.PHONY: all run clean test test-audio test-mpris test-offline test-seek test-stream-cache test-session test-youtube test-radio-captions add-song add-songs
+.PHONY: all run clean test test-audio test-mpris test-offline test-seek test-stream-cache test-session test-youtube test-radio-captions test-radio-search add-song add-songs
 
 all: $(TARGET) jukebox-add
 
@@ -64,6 +64,10 @@ test-youtube:
 test-radio-captions:
 	@binary=$$(mktemp); trap 'rm -f "$$binary"' EXIT; \
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc $(AUDIO_CFLAGS) $(JSON_CFLAGS) tests/radio_captions_check.c src/radio_captions.c src/lyrics_handler.c $(LDFLAGS) $(AUDIO_LIBS) $(JSON_LIBS) -o "$$binary" && "$$binary"
+
+test-radio-search:
+	@binary=$$(mktemp); trap 'rm -f "$$binary"' EXIT; \
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc $(JSON_CFLAGS) tests/radio_search_check.c src/radio_search.c src/radio_stations.c $(LDFLAGS) $(JSON_LIBS) -lsqlite3 -o "$$binary" && "$$binary"
 
 IMPORT_PACKAGES = libcurl libxml-2.0
 

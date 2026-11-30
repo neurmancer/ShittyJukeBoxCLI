@@ -308,10 +308,21 @@ track reaches the end, including after seeking to the end; skipping directly
 to another track does not count as a completed play. Favorite status and
 history belong to the selected catalog or local library.
 .SH RADIO MODE
-Radio mode plays one HTTP(S) stream or YouTube video through the player,
-lyrics, and visualizer views. It reads audio as it arrives and does not use
-the catalog's temporary disk cache. It does not open the library or its queue,
-restore or save a session, or expose MPRIS controls.
+Choose Radio from the home menu to search YouTube or manage saved stations.
+Select Search YouTube, enter a title, and select one of up to ten results.
+Press s on a result to save it as a station. Choose Saved stations to play a
+saved entry; press x and then Enter to remove one. Choose Add station to save
+a name and an HTTP(S) URL directly. Press Esc to return to the previous menu.
+YouTube search requires
+.B yt-dlp
+in PATH.
+.PP
+Radio playback uses the player, lyrics, and visualizer views. It reads audio as
+it arrives and does not use the catalog's temporary disk cache. Starting radio
+from the home menu pauses the library; on returning, the library track is
+restored paused. Radio playback does not use the library queue or expose its
+own MPRIS controls. The command-line radio mode does not open the library or
+restore or save a library session.
 .PP
 For YouTube URLs, the built-in extractor first looks for a directly playable
 audio URL or live manifest. If it cannot find or play one, radio mode tries
@@ -348,7 +359,8 @@ Browse captions in the lyrics view. Press f to follow playback again.
 Open or close the typewriter style panel in the player or lyrics view.
 .TP
 .B "q, Ctrl-D"
-Quit radio mode immediately.
+Stop radio playback immediately. When started from the Radio menu, return to
+the menu; when started from the command line, exit.
 .PP
 Seeking and jumping to caption lines are unavailable in radio mode, including
 for finite YouTube videos. Queue, playlist, download, and favorite controls
@@ -440,6 +452,9 @@ Default catalog for a system-installed build.
 .I ~/.rp/playlists.db
 Saved playlists for the default installed catalog.
 For a custom catalog, the playlist database is placed beside that catalog.
+.TP
+.I ~/.rp/stations.db
+Named radio station URLs and saved YouTube search results.
 .TP
 .I ~/.rp/jukebox.db.session
 Last session for the default installed catalog. Custom catalogs and local
