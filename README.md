@@ -152,11 +152,18 @@ the process when you hit on it on queueueue untill I find why, I declare it is h
 
 ./build.sh # to build duh...
 
+
 ./rp 
 
 #or for system-wide installation
 
 ./build.sh --system    # requries sudo privs to accsess /usr/local/bin/ and dependency installations
+
+# Fore Fedora enjoyers
+./build_fedora.sh 
+#and for sys wide 
+./build_fedora.sh --system
+# u r fucking welcome. 
 
 man 1 rp # for usage (if installed with --system)
 ```

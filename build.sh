@@ -6,7 +6,7 @@ cd -- "$(dirname -- "$0")"
 
 usage() {
     printf 'Usage: %s [--system | --system-clean | --help]\n' "$0"
-    printf '  No option: build and run the jukebox.\n'
+    printf '  No option: build the jukebox.\n'
     printf '  --system: install /usr/local/bin/rp and seed databases/config in $HOME/.rp.\n'
     printf '            Install the manual in /usr/local/share/man/man1.\n'
     printf '  --system-clean: remove the installed player, manual, and ALL user data in $HOME/.rp.\n'
@@ -14,7 +14,7 @@ usage() {
 }
 
 if (( $# == 0 )); then
-    exec make run
+    exec make
 fi
 if (( $# != 1 )); then
     usage >&2
@@ -66,7 +66,8 @@ if [[ "$1" == --system-clean ]]; then
 fi
 
 # These are the dependencies of the player target, not the optional song importer.
-modules=(sqlite3 libavformat libavcodec libavutil libswresample libswscale sdl2 lua5.4 gio-2.0 json-glib-1.0)
+lua_package=${LUA_PACKAGE:-lua5.4}
+modules=(sqlite3 libavformat libavcodec libavutil libswresample libswscale sdl2 "$lua_package" gio-2.0 json-glib-1.0)
 missing=()
 check_dependencies() {
     missing=()
@@ -123,8 +124,8 @@ if (( ${#missing[@]} )); then
             apt-get:gio-2.0) package=libglib2.0-dev ;;
             pacman:json-glib-1.0) package=json-glib ;;
             apt-get:json-glib-1.0) package=libjson-glib-dev ;;
-            pacman:lua5.4) package=lua54 ;;
-            apt-get:lua5.4) package=liblua5.4-dev ;;
+            pacman:"$lua_package") package=lua54 ;;
+            apt-get:"$lua_package") package=liblua5.4-dev ;;
         esac
         # Several FFmpeg modules share one Arch package.
         if [[ " ${packages[*]-} " != *" $package "* ]]; then

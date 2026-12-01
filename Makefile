@@ -20,9 +20,11 @@ SOURCES = ShittyJukeBox.c src/audio_handler.c src/lyrics_handler.c src/lyrics_wo
           src/terminal_handler.c src/TUI.c src/database.c src/cover_handler.c src/fft.c src/visualizer.c src/shuffle.c src/playlists.c src/config.c src/mpris.c src/session.c src/radio.c src/youtube.c src/radio_captions.c src/radio_menu.c src/radio_search.c src/radio_stations.c
 HEADERS = $(wildcard src/*.h)
 
-.PHONY: all run clean test test-audio test-mpris test-offline test-seek test-stream-cache test-session test-youtube test-radio-captions test-radio-search add-song add-songs
+.PHONY: all tool run clean test test-audio test-mpris test-offline test-seek test-stream-cache test-session test-youtube test-radio-captions test-radio-search add-song add-songs
 
-all: $(TARGET) jukebox-add
+all: $(TARGET)
+
+tool: jukebox-add
 
 $(TARGET): $(SOURCES) $(HEADERS)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(AUDIO_CFLAGS) $(LUA_CFLAGS) $(MPRIS_CFLAGS) $(JSON_CFLAGS) -pthread $(SOURCES) $(LDFLAGS) $(LDLIBS) $(AUDIO_LIBS) $(LUA_LIBS) $(MPRIS_LIBS) $(JSON_LIBS) -o $@
@@ -33,29 +35,33 @@ run: $(TARGET)
 clean:
 	$(RM) $(TARGET) jukebox-add
 
-# Well...I can't test the shit I built with the shit I built so .gitignored tests uses python (not user sided event)
-
-test:
-	python3 tests/check.py
-	python3 tests/import_check.py
+test: $(TARGET) jukebox-add
+	@binary=$$(mktemp); trap 'rm -f "$$binary"' EXIT; \
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(MPRIS_CFLAGS) tests/basic_check.c $(LDFLAGS) $(MPRIS_LIBS) -lsqlite3 -o "$$binary" && "$$binary"
 
 test-audio:
-	python3 tests/audio_check.py
+	@binary=$$(mktemp); trap 'rm -f "$$binary"' EXIT; \
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc $(AUDIO_CFLAGS) tests/audio_check.c src/audio_handler.c $(LDFLAGS) $(AUDIO_LIBS) -pthread -o "$$binary" && "$$binary"
 
-test-offline:
-	python3 tests/offline_check.py
+test-offline: $(TARGET)
+	@binary=$$(mktemp); trap 'rm -f "$$binary"' EXIT; \
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(MPRIS_CFLAGS) tests/offline_check.c $(LDFLAGS) $(MPRIS_LIBS) -lsqlite3 -o "$$binary" && "$$binary"
 
-test-seek:
-	python3 tests/seek_check.py
+test-seek: test-audio
 
 test-session:
-	python3 tests/session_check.py
+	@fixture=$$(mktemp); binary=$$(mktemp); trap 'rm -f "$$fixture" "$$binary"' EXIT; \
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(SJB_TEST_CFLAGS) -Werror -I. $(AUDIO_CFLAGS) $(LUA_CFLAGS) $(MPRIS_CFLAGS) $(JSON_CFLAGS) tests/session_fixture.c $(wildcard src/*.c) $(LDFLAGS) $(LDLIBS) $(AUDIO_LIBS) $(LUA_LIBS) $(MPRIS_LIBS) $(JSON_LIBS) -pthread -o "$$fixture" && \
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(MPRIS_CFLAGS) tests/session_check.c $(LDFLAGS) $(MPRIS_LIBS) -lutil -o "$$binary" && "$$binary" "$$fixture"
 
 test-stream-cache:
 	python3 tests/stream_cache_check.py
 
 test-mpris: $(TARGET)
-	dbus-run-session -- python3 tests/mpris_check.py
+	@driver=$$(mktemp); binary=$$(mktemp); trap 'rm -f "$$driver" "$$binary"' EXIT; \
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc $(MPRIS_CFLAGS) tests/mpris_driver.c src/mpris.c src/lyrics_handler.c $(LDFLAGS) $(MPRIS_LIBS) -lm -o "$$driver" && \
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(MPRIS_CFLAGS) tests/mpris_check.c $(LDFLAGS) $(MPRIS_LIBS) -o "$$binary" && \
+	dbus-run-session -- "$$binary" "$$driver"
 
 test-youtube:
 	@binary=$$(mktemp); trap 'rm -f "$$binary"' EXIT; \
