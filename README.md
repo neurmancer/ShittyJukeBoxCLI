@@ -3,7 +3,7 @@
 
 > You remember the original Shitty Jukebox right? **THIS IS EVEN CRAZIEEEEEEEEEEEEEER** AND yup my english is still as bad as before 
 >
-> **WHY Ω²?** 'Cuz squared the resistance against DMCA, squared the entropy (ehm acktually due to the natural log it's doubled), squared the song amount, squared the overengineering and squared the sleep-deprivation 
+> **WHY Ω²?** 'Cuz squared the resistance against DMCA, squared the entropy (ehm acktually due to the natural log it's doubled), squared the song amount(well I didn't square them but now you can reach your local songs,add new ones and have direct accsess to youtube so...it counts) , squared the overengineering and squared the sleep-deprivation 
 >
 > to get the jokes you gotta seee [legacy jukebox](https://github.com/neurmancer/ShittyJukeBoxCLI/tree/legacy_jukebox)
 >
